@@ -691,6 +691,9 @@ public class XNAListBox : XNAPanel
     /// <param name="character">The entered character.</param>
     private void HandleCharInput(char character)
     {
+        if (char.IsControl(character))
+            return;
+
         if (WindowManager.SelectedControl != this || !Enabled || (Parent != null && !Parent.Enabled) || !WindowManager.HasFocus || !AllowKeyboardInput)
             return;
 
