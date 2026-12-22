@@ -16,10 +16,6 @@ namespace Rampastring.XNAUI.XNAControls;
 /// </summary>
 public class XNATextBox : XNAControl
 {
-    protected const int SELECTION_MARGIN = 2;
-    protected const int TEXT_HORIZONTAL_MARGIN = 3;
-    protected const int TEXT_VERTICAL_MARGIN = 2;
-
     protected const double CURSOR_SCROLL_REPEAT_TIME = 0.05;
     protected const double CURSOR_FAST_SCROLL_THRESHOLD = 20;
     protected const double BAR_ON_TIME = 0.5;
@@ -122,6 +118,16 @@ public class XNATextBox : XNAControl
         }
         set { _selectionColor = value; }
     }
+
+    /// <summary>
+    /// Gets or sets the horizontal margin around the text.
+    /// </summary>
+    public int TextHorizontalMargin { get; set; } = 3;
+
+    /// <summary>
+    /// How many pixels to leave between the control's bounds and the input bar.
+    /// </summary>
+    public int SelectionBarMargin { get; set; } = 2;
 
     /// <summary>
     /// The index of the spritefont that this textbox uses.
@@ -319,10 +325,20 @@ public class XNATextBox : XNAControl
 
     protected override void ParseControlINIAttribute(IniFile iniFile, string key, string value)
     {
-        if (key == nameof(MaximumTextLength))
+        switch (key)
         {
-            MaximumTextLength = Conversions.IntFromString(value, MaximumTextLength);
-            return;
+            case nameof(TextHorizontalMargin):
+                TextHorizontalMargin = Conversions.IntFromString(value, TextHorizontalMargin);
+                return;
+            case nameof(SelectionBarMargin):
+                SelectionBarMargin = Conversions.IntFromString(value, SelectionBarMargin);
+                return;
+            case nameof(MaximumTextLength):
+                MaximumTextLength = Conversions.IntFromString(value, MaximumTextLength);
+                return;
+            case nameof(FontIndex):
+                FontIndex = Conversions.IntFromString(value, FontIndex);
+                return;
         }
 
         base.ParseControlINIAttribute(iniFile, key, value);
@@ -940,7 +956,7 @@ public class XNATextBox : XNAControl
 
         return FontManager.GetTextDimensions(
                     text.Substring(safeStart, safeEnd - safeStart),
-                    FontIndex).X < Width - TEXT_HORIZONTAL_MARGIN * 2;
+                    FontIndex).X < Width - TextHorizontalMargin * 2;
     }
 
     protected void ResetMouseTracking()
@@ -1010,7 +1026,7 @@ public class XNATextBox : XNAControl
                 tb.Append(text.Substring(i, nextBoundary - i));
 
                 if (FontManager.GetTextDimensions(tb.ToString(), FontIndex).X +
-                    TEXT_HORIZONTAL_MARGIN > cursorPoint.X)
+                    TextHorizontalMargin > cursorPoint.X)
                 {
                     newPosition = i;
                     break;
@@ -1048,7 +1064,7 @@ public class XNATextBox : XNAControl
                         tb.Append(text.Substring(i, nextBoundary - i));
 
                         if (FontManager.GetTextDimensions(tb.ToString(), FontIndex).X +
-                            TEXT_HORIZONTAL_MARGIN > mouseDownPosition.X)
+                            TextHorizontalMargin > mouseDownPosition.X)
                         {
                             inputPosition = i;
                             break;
@@ -1491,7 +1507,7 @@ public class XNATextBox : XNAControl
 
         if (WindowManager.SelectedControl == this && Enabled && IsValidSelection())
         {
-            int selectionStartX = TEXT_HORIZONTAL_MARGIN;
+            int selectionStartX = TextHorizontalMargin;
             int selectionWidth;
 
             int safeSelectionStart = EnsureCharacterBoundary(SelectionStartPosition);
@@ -1502,7 +1518,7 @@ public class XNATextBox : XNAControl
             if (safeSelectionStart > safeTextStart)
             {
                 string textBeforeSelection = Text.Substring(safeTextStart, safeSelectionStart - safeTextStart);
-                selectionStartX = (int)FontManager.GetTextDimensions(textBeforeSelection, FontIndex).X + TEXT_HORIZONTAL_MARGIN;
+                selectionStartX = (int)FontManager.GetTextDimensions(textBeforeSelection, FontIndex).X + TextHorizontalMargin;
             }
 
             if (safeSelectionEnd > safeTextEnd)
@@ -1517,7 +1533,7 @@ public class XNATextBox : XNAControl
                 selectionWidth = (int)FontManager.GetTextDimensions(selectedText, FontIndex).X + 1; // +1 due to shadow
             }
 
-            FillRectangle(new Rectangle(selectionStartX, SELECTION_MARGIN, selectionWidth, Height - (SELECTION_MARGIN * 2)), SelectionColor);
+            FillRectangle(new Rectangle(selectionStartX, SelectionBarMargin, selectionWidth, Height - (SelectionBarMargin * 2)), SelectionColor);
         }
 
         int safeStartPos = EnsureCharacterBoundary(TextStartPosition);
@@ -1526,7 +1542,7 @@ public class XNATextBox : XNAControl
         if (safeStartPos < safeEndPos)
         {
             DrawStringWithShadow(Text.Substring(safeStartPos, safeEndPos - safeStartPos),
-                FontIndex, new Vector2(TEXT_HORIZONTAL_MARGIN, Renderer.GetSingleLineTextYPadding(FontIndex, Height)), TextColor);
+                FontIndex, new Vector2(TextHorizontalMargin, Renderer.GetSingleLineTextYPadding(FontIndex, Height)), TextColor);
         }
 
         if (WindowManager.SelectedControl == this && Enabled && WindowManager.HasFocus)
@@ -1534,7 +1550,7 @@ public class XNATextBox : XNAControl
             int safeInputPos = EnsureCharacterBoundary(InputPosition);
             if (safeInputPos >= safeStartPos)
             {
-                int barLocationX = TEXT_HORIZONTAL_MARGIN;
+                int barLocationX = TextHorizontalMargin;
 
                 if (safeInputPos > safeStartPos)
                 {
@@ -1554,7 +1570,7 @@ public class XNATextBox : XNAControl
 
                 if (barTimer.TotalSeconds < BAR_ON_TIME && !IsValidSelection())
                 {
-                    FillRectangle(new Rectangle(barLocationX, SELECTION_MARGIN, 1, Height - (SELECTION_MARGIN * 2)), Color.White);
+                    FillRectangle(new Rectangle(barLocationX, SelectionBarMargin, 1, Height - (SelectionBarMargin * 2)), Color.White);
                 }
             }
         }
