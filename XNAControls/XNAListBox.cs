@@ -106,6 +106,12 @@ public class XNAListBox : XNAPanel
     public bool AllowKeyboardInput { get; set; } = true;
 
     /// <summary>
+    /// If set to true, the user is able to select items by pressing the first letter of the item's text.
+    /// Requires <see cref="AllowKeyboardInput"/> to be true as well.
+    /// </summary>
+    public bool AllowCharacterInput { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the distance between the text of a list box item
     /// and the list box border in pixels.
     /// </summary>
@@ -306,6 +312,9 @@ public class XNAListBox : XNAPanel
                 return;
             case nameof(AllowKeyboardInput):
                 AllowKeyboardInput = Conversions.BooleanFromString(value, AllowKeyboardInput);
+                return;
+            case nameof(AllowCharacterInput):
+                AllowCharacterInput = Conversions.BooleanFromString(value, AllowCharacterInput);
                 return;
             case nameof(TextBorderDistance):
                 TextBorderDistance = Conversions.IntFromString(value, TextBorderDistance);
@@ -700,7 +709,7 @@ public class XNAListBox : XNAPanel
         if (char.IsControl(character))
             return;
 
-        if (WindowManager.SelectedControl != this || !Enabled || (Parent != null && !Parent.Enabled) || !WindowManager.HasFocus || !AllowKeyboardInput)
+        if (WindowManager.SelectedControl != this || !Enabled || (Parent != null && !Parent.Enabled) || !WindowManager.HasFocus || !AllowKeyboardInput || !AllowCharacterInput)
             return;
 
         string charString = character.ToString();
