@@ -299,10 +299,16 @@ public class XNAListBox : XNAPanel
         switch (key)
         {
             case nameof(EnableScrollbar):
-                EnableScrollbar = Conversions.BooleanFromString(value, true);
+                EnableScrollbar = Conversions.BooleanFromString(value, EnableScrollbar);
                 return;
             case nameof(DrawSelectionUnderScrollbar):
-                DrawSelectionUnderScrollbar = Conversions.BooleanFromString(value, true);
+                DrawSelectionUnderScrollbar = Conversions.BooleanFromString(value, DrawSelectionUnderScrollbar);
+                return;
+            case nameof(AllowKeyboardInput):
+                AllowKeyboardInput = Conversions.BooleanFromString(value, AllowKeyboardInput);
+                return;
+            case nameof(TextBorderDistance):
+                TextBorderDistance = Conversions.IntFromString(value, TextBorderDistance);
                 return;
             case nameof(AllowMultiLineItems):
                 AllowMultiLineItems = Conversions.BooleanFromString(value, AllowMultiLineItems);
