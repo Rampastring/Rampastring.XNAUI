@@ -57,6 +57,22 @@ public class XNAMultiColumnListBox : XNAPanel
     
     public int HeaderFontIndex { get; set; } = 1;
 
+    /// <summary>
+    /// The height of every column header in pixels. If not set, the headers
+    /// are as tall as the tallest header.
+    /// </summary>
+    public int? HeaderHeight
+    {
+        get => field;
+        set
+        {
+            field = value;
+
+            if (value.HasValue)
+                SetHeaderHeight(value.Value);
+        }
+    }
+
     public int FontIndex { get; set; }
     public int LineHeight { get; set; }
 
@@ -64,6 +80,7 @@ public class XNAMultiColumnListBox : XNAPanel
 
     private List<XNAListBox> listBoxes = new List<XNAListBox>();
     private List<XNAPanel> headers = new List<XNAPanel>();
+    private Dictionary<XNAPanel, XNALabel> headerLabels = new Dictionary<XNAPanel, XNALabel>();
     private bool handleSelectedIndexChanged = true;
 
     /// <summary>
@@ -185,6 +202,12 @@ public class XNAMultiColumnListBox : XNAPanel
             case nameof(FontIndex):
                 FontIndex = Conversions.IntFromString(value, FontIndex);
                 return;
+            case nameof(HeaderHeight):
+                int headerHeight = Conversions.IntFromString(value, 0);
+                if (headerHeight > 0)
+                    HeaderHeight = headerHeight;
+
+                return;
         }
 
         const string columnWidthKeyStart = "ColumnWidth";
@@ -276,6 +299,7 @@ public class XNAMultiColumnListBox : XNAPanel
         else
             headerPanel.Width = width;
         headerPanel.AddChild(headerLabel);
+        headerLabels[headerPanel] = headerLabel;
 
         AddColumn(headerPanel);
     }
@@ -305,33 +329,16 @@ public class XNAMultiColumnListBox : XNAPanel
 
         int width = GetExistingWidth();
 
-        // Increase header height if the new header is taller than existing ones
-        int height;
-        {
-            int existingHeight = headers.Select(h => h.Height).DefaultIfEmpty(0).Max();
-            int newHeight = Math.Max(existingHeight, header.Height);
-            for (int i = 0; i < headers.Count; i++)
-            {
-                var currentHeader = headers[i];
-                var currentListBox = listBoxes[i];
-                if (currentHeader.Height != newHeight)
-                {
-                    currentHeader.Height = newHeight;
-                    currentListBox.ClientRectangle = new Rectangle(
-                        currentListBox.X, currentHeader.Bottom - 1, currentListBox.Width, Height - currentHeader.Bottom + 1);
-                }
-            }
-
-            height = newHeight;
-        }
-
-        header.ClientRectangle = new Rectangle(width, 0, header.Width, height);
-
+        header.ClientRectangle = new Rectangle(width, 0, header.Width, header.Height);
         headers.Add(header);
 
         listBox.Name = Name + "_lb" + listBoxes.Count;
-        listBox.ClientRectangle = new Rectangle(width, header.Bottom - 1,
-            header.Width, Height - header.Bottom + 1);
+        listBox.ClientRectangle = new Rectangle(width, 0, header.Width, 0);
+        listBoxes.Add(listBox);
+
+        // All headers share one height: the configured one, or else the tallest header's
+        SetHeaderHeight(HeaderHeight ?? headers.Max(h => h.Height));
+
         listBox.DrawBorders = DrawListBoxBorders;
         listBox.LineHeight = LineHeight;
         listBox.TopIndexChanged += ListBox_TopIndexChanged;
@@ -342,9 +349,28 @@ public class XNAMultiColumnListBox : XNAPanel
         listBox.AllowRightClickUnselect = AllowRightClickUnselect;
         listBox.RightClick += ListBox_RightClick;
 
-        listBoxes.Add(listBox);
         AddChild(listBox);
         AddChild(header);
+    }
+
+    /// <summary>
+    /// Sets the height of every header and moves the list boxes below them.
+    /// </summary>
+    private void SetHeaderHeight(int height)
+    {
+        for (int i = 0; i < headers.Count; i++)
+        {
+            XNAPanel header = headers[i];
+            header.Height = height;
+
+            // Center the header text when the height is configured
+            if (HeaderHeight.HasValue && headerLabels.TryGetValue(header, out XNALabel label))
+                label.Y = Math.Max(0, (height - label.Height + 1) / 2);
+
+            XNAListBox listBox = listBoxes[i];
+            listBox.ClientRectangle = new Rectangle(listBox.X, header.Bottom - 1,
+                listBox.Width, Height - header.Bottom + 1);
+        }
     }
 
     private void ListBox_RightClick(object sender, InputEventArgs e)
