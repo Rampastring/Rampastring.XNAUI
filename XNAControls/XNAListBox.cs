@@ -136,68 +136,44 @@ public class XNAListBox : XNAPanel
 
     public int TopIndex
     {
-        get
-        {
-            int h = 0;
-
-            for (int i = 0; i < Items.Count; i++)
-            {
-                h += GetListBoxItemLineCount(Items[i]) * LineHeight;
-                if (h > ViewTop)
-                    return i;
-            }
-
-            return Items.Count;
-        }
-        set
-        {
-            int h = 0;
-
-            for (int i = 0; i < value && i < Items.Count; i++)
-            {
-                h += GetListBoxItemLineCount(Items[i]) * LineHeight;
-            }
-
-            ViewTop = h;
-        }
+        get => GetTopIndexAndDrawOffset().TopIndex;
+        set => ViewTop = GetItemTop(value);
     }
 
     public int LastIndex
     {
         get
         {
-            int height = 1 - ViewTop % LineHeight;
+            var drawInfo = GetTopIndexAndDrawOffset();
+            int y = drawInfo.YDrawOffset;
+            int lastIndex = -1;
 
-            for (int i = TopIndex; i < Items.Count; i++)
+            for (int i = drawInfo.TopIndex; i < Items.Count; i++)
             {
-                XNAListBoxItem lbItem = Items[i];
+                if (!Items[i].Visible)
+                    continue;
 
-                height += GetListBoxItemLineCount(lbItem) * LineHeight;
-
-                if (height >= Height)
-                    return i;
-            }
-
-            return Items.Count - 1;
-        }
-        set
-        {
-            int requiredHeight = MARGIN;
-
-            for (int i = 0; i < Items.Count; i++)
-            {
-                XNAListBoxItem lbItem = Items[i];
-
-                requiredHeight += GetListBoxItemLineCount(lbItem) * LineHeight;
-
-                if (i == value)
-                {
+                lastIndex = i;
+                y += GetListBoxItemLineCount(Items[i]) * LineHeight;
+                if (y >= Height - MARGIN * 2)
                     break;
-                }
             }
 
-            ViewTop = requiredHeight - Height;
+            return lastIndex;
         }
+        set => ViewTop = GetItemTop(value + 1) - Height + MARGIN * 2;
+    }
+
+    private int GetItemTop(int index)
+    {
+        int y = 0;
+        for (int i = 0; i < index && i < Items.Count; i++)
+        {
+            if (Items[i].Visible)
+                y += GetListBoxItemLineCount(Items[i]) * LineHeight;
+        }
+
+        return y;
     }
 
     public float ItemAlphaRate { get; set; } = 0.01f;
@@ -434,6 +410,7 @@ public class XNAListBox : XNAPanel
         else
         {
             visibleLineCount -= GetListBoxItemLineCount(item);
+            ViewTop = Math.Min(ViewTop, MaxViewTop);
         }
 
         RefreshScrollbar();
@@ -555,53 +532,38 @@ public class XNAListBox : XNAPanel
         return visibleLineCount;
     }
 
+    private int MaxViewTop => Math.Max(0, GetTotalLineCount() * LineHeight - Height + MARGIN * 2);
+
     /// <summary>
     /// Checks whether the list box is scrolled so that
     /// the last item in the list is entirely visible.
     /// </summary>
-    public bool IsScrolledToBottom()
-    {
-        return ViewTop + Height >= GetTotalLineCount() * LineHeight;
-    }
+    public bool IsScrolledToBottom() => ViewTop >= MaxViewTop;
 
     /// <summary>
     /// Scrolls the list box so that the last item is entirely visible.
     /// </summary>
-    public void ScrollToBottom()
-    {
-        if (GetTotalLineCount() <= NumberOfLinesOnList)
-        {
-            TopIndex = 0;
-            return;
-        }
-
-        ViewTop = GetTotalLineCount() * LineHeight - Height + MARGIN * 2;
-    }
+    public void ScrollToBottom() => ViewTop = MaxViewTop;
 
     /// <summary>
     /// Scrolls the list box so that the selected element is made visible, if it is not visible already.
     /// </summary>
-    public void ScrollToSelectedElement()
+    public void ScrollToSelectedElement() => ScrollToSelectedElement(alignToTop: true);
+
+    private void ScrollToSelectedElement(bool alignToTop)
     {
-        int totalHeight = 0;
-        int itemY = 0;
+        var item = SelectedItem;
+        if (item == null || !item.Visible)
+            return;
 
-        for (int i = 0; i < Items.Count; i++)
-        {
-            int elementHeight = GetListBoxItemLineCount(Items[i]) * LineHeight;
+        int itemTop = GetItemTop(SelectedIndex);
+        int itemBottom = itemTop + GetListBoxItemLineCount(item) * LineHeight;
 
-            totalHeight += elementHeight;
-
-            if (i < SelectedIndex)
-                itemY += elementHeight;
-        }
-
-        const int listBoxMargin = 2;
-
-        if (ViewTop > itemY + LineHeight)
-            ViewTop = itemY;
-        else if (ViewTop + Height <= itemY)
-            ViewTop = Math.Min(itemY, totalHeight - Height + (listBoxMargin * 2));
+        int viewHeight = Height - MARGIN * 2;
+        if (itemTop < ViewTop)
+            ViewTop = itemTop;
+        else if (itemBottom > ViewTop + viewHeight)
+            ViewTop = Math.Min(itemTop, alignToTop ? MaxViewTop : itemBottom - viewHeight);
     }
 
     /// <summary>
@@ -718,6 +680,9 @@ public class XNAListBox : XNAPanel
         {
             var item = Items[i];
 
+            if (!item.Visible)
+                continue;
+
             if (!item.Selectable)
                 return;
 
@@ -727,12 +692,7 @@ public class XNAListBox : XNAPanel
             if (item.TextLines[0].StartsWith(charString, true, CultureInfo.CurrentCulture))
             {
                 SelectedIndex = i;
-
-                int lastIndex = LastIndex;
-
-                if (lastIndex < SelectedIndex)
-                    TopIndex += SelectedIndex - lastIndex;
-
+                ScrollToSelectedElement(alignToTop: false);
                 break;
             }
         }
@@ -804,13 +764,7 @@ public class XNAListBox : XNAPanel
     /// </summary>
     private void ScrollUp()
     {
-        if (SelectedIndex >= Items.Count)
-        {
-            SelectedIndex = Items.Count - 1;
-            return;
-        }
-
-        for (int i = SelectedIndex - 1; i > -1; i--)
+        for (int i = Math.Min(SelectedIndex, Items.Count) - 1; i >= 0; i--)
         {
             if (!Items[i].Visible)
                 continue;
@@ -818,15 +772,10 @@ public class XNAListBox : XNAPanel
             if (Items[i].Selectable)
             {
                 SelectedIndex = i;
-                if (TopIndex > i)
-                    TopIndex = i;
-
-                ScrollBar.RefreshButtonY(ViewTop);
+                ScrollToSelectedElement(alignToTop: false);
                 return;
             }
         }
-
-        ScrollBar.RefreshButtonY(ViewTop);
     }
 
     /// <summary>
@@ -834,7 +783,6 @@ public class XNAListBox : XNAPanel
     /// </summary>
     private void ScrollDown()
     {
-        int scrollLineCount = 1;
         for (int i = SelectedIndex + 1; i < Items.Count; i++)
         {
             if (!Items[i].Visible)
@@ -843,17 +791,10 @@ public class XNAListBox : XNAPanel
             if (Items[i].Selectable)
             {
                 SelectedIndex = i;
-                while (LastIndex < i)
-                    TopIndex++;
-
-                ScrollBar.RefreshButtonY(ViewTop);
+                ScrollToSelectedElement(alignToTop: false);
                 return;
             }
-
-            scrollLineCount++;
         }
-
-        ScrollBar.RefreshButtonY(ViewTop);
     }
 
     /// <summary>
@@ -1016,6 +957,9 @@ public class XNAListBox : XNAPanel
         int h = 0;
         for (int i = 0; i < Items.Count; i++)
         {
+            if (!Items[i].Visible)
+                continue;
+
             int heightIncrease = GetListBoxItemLineCount(Items[i]) * LineHeight;
             if (h + heightIncrease > ViewTop)
                 return new ListBoxItemDrawInfo(i, h - ViewTop);
